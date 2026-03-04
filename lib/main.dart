@@ -1,0 +1,115 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import 'providers/auth_provider.dart';
+import 'providers/cart_provider.dart';
+import 'providers/license_provider.dart';
+import 'providers/notification_provider.dart';
+import 'providers/settings_provider.dart';
+import 'providers/theme_provider.dart';
+import 'screens/auth/login_screen.dart';
+import 'screens/license/license_screen.dart';
+import 'screens/main_shell.dart';
+import 'utils/app_theme.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Allow all orientations for phone and tablet support
+  SystemChrome.setPreferredOrientations([
+    DeviceOrientation.portraitUp,
+    DeviceOrientation.portraitDown,
+    DeviceOrientation.landscapeLeft,
+    DeviceOrientation.landscapeRight,
+  ]);
+
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider(create: (_) => CartProvider()),
+        ChangeNotifierProvider(create: (_) => SettingsProvider()),
+        ChangeNotifierProvider(create: (_) => NotificationProvider()),
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ChangeNotifierProvider(create: (_) => LicenseProvider()),
+      ],
+      child: const RxLineApp(),
+    ),
+  );
+}
+
+class RxLineApp extends StatefulWidget {
+  const RxLineApp({super.key});
+
+  @override
+  State<RxLineApp> createState() => _RxLineAppState();
+}
+
+class _RxLineAppState extends State<RxLineApp> {
+  @override
+  void initState() {
+    super.initState();
+    // Initialize license check after first frame
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Provider.of<LicenseProvider>(context, listen: false).init();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<ThemeProvider>(
+      builder: (context, themeProvider, _) {
+        return MaterialApp(
+          title: 'RxLine',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.theme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: themeProvider.themeMode,
+          home: Consumer<LicenseProvider>(
+            builder: (context, license, _) {
+              // Show loading while checking license
+              if (license.isLoading) {
+                return Scaffold(
+                  body: Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [AppTheme.primaryGreen, AppTheme.scaffoldBg(context)],
+                      ),
+                    ),
+                    child: const Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CircularProgressIndicator(color: Colors.white),
+                          SizedBox(height: 16),
+                          Text('Checking license...',
+                              style: TextStyle(color: Colors.white, fontSize: 16)),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }
+
+              // License not valid → show activation screen
+              if (license.needsLicense) {
+                return const LicenseScreen();
+              }
+
+              // Licensed → show the normal app flow
+              return Consumer<AuthProvider>(
+                builder: (context, auth, _) {
+                  if (auth.isLoggedIn) {
+                    return const MainShell();
+                  }
+                  return const LoginScreen();
+                },
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+}
