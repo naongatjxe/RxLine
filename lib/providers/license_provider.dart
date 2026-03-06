@@ -5,11 +5,12 @@ class LicenseProvider extends ChangeNotifier {
   final LicenseService _service = LicenseService();
   LicenseResult? _result;
   bool _isLoading = true;
+  bool _hasBeenLicensed = false;
 
   LicenseResult? get result => _result;
   bool get isLoading => _isLoading;
   bool get isLicensed => _result?.valid == true;
-  bool get needsLicense => !_isLoading && !isLicensed;
+  bool get needsLicense => !_isLoading && !isLicensed && !_hasBeenLicensed;
 
   /// Initialize: load public key and check current license
   Future<void> init() async {
@@ -18,6 +19,7 @@ class LicenseProvider extends ChangeNotifier {
 
     await _service.init();
     _result = await _service.checkLicense();
+    if (_result?.valid == true) _hasBeenLicensed = true;
 
     _isLoading = false;
     notifyListeners();
@@ -32,9 +34,14 @@ class LicenseProvider extends ChangeNotifier {
     return result;
   }
 
-  /// Re-check the license (e.g. on app resume)
+  /// Re-check the license silently (e.g. on app resume)
   Future<void> recheck() async {
     _result = await _service.checkLicense();
+    if (_result?.valid == true) {
+      _hasBeenLicensed = true;
+    } else if (_result?.status == 'expired') {
+      _hasBeenLicensed = false;
+    }
     notifyListeners();
   }
 

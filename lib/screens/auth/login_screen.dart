@@ -119,7 +119,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _buildLicenseInfo(BuildContext context) {
-    final license = Provider.of<LicenseProvider>(context, listen: false);
+    final license = Provider.of<LicenseProvider>(context);
     final result = license.result;
 
     if (result == null || result.data == null) {
