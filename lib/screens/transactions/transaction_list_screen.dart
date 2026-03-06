@@ -21,8 +21,8 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
   List<models.Transaction> _transactions = [];
   bool _loading = true;
 
-  DateTime? _startDate;
-  DateTime? _endDate;
+  late DateTime? _startDate;
+  late DateTime? _endDate;
   int _statusFilter = -1; // -1 = all, 0 = hold, 1 = paid
 
   double _totalSales = 0;
@@ -33,7 +33,20 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
   @override
   void initState() {
     super.initState();
+    final now = DateTime.now();
+    _startDate = DateTime(now.year, now.month, now.day);
+    _endDate = DateTime(now.year, now.month, now.day);
     _load();
+  }
+
+  bool _isToday(DateTime start, DateTime end) {
+    final now = DateTime.now();
+    return start.year == now.year &&
+        start.month == now.month &&
+        start.day == now.day &&
+        end.year == now.year &&
+        end.month == now.month &&
+        end.day == now.day;
   }
 
   Future<void> _load() async {
@@ -71,8 +84,11 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Transactions',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            Text(
+                _startDate != null && _endDate != null && _isToday(_startDate!, _endDate!)
+                    ? 'Today\'s Transactions'
+                    : 'Transactions',
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),
 
             // Summary Cards - scrollable horizontally on small screens
@@ -107,16 +123,20 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                   onPressed: _pickDateRange,
                   icon: const Icon(Icons.date_range, size: 18),
                   label: Text(_startDate != null && _endDate != null
-                      ? '${formatDate(_startDate!.toIso8601String())} - ${formatDate(_endDate!.toIso8601String())}'
-                      : 'Date Range'),
+                      ? _isToday(_startDate!, _endDate!)
+                          ? 'Today'
+                          : '${formatDate(_startDate!.toIso8601String())} - ${formatDate(_endDate!.toIso8601String())}'
+                      : 'All Dates'),
                 ),
-                if (_startDate != null) ...[
+                if (_startDate != null && !_isToday(_startDate!, _endDate!)) ...[
                   const SizedBox(width: 4),
                   IconButton(
                     icon: const Icon(Icons.clear, size: 18),
+                    tooltip: 'Reset to Today',
                     onPressed: () {
-                      _startDate = null;
-                      _endDate = null;
+                      final now = DateTime.now();
+                      _startDate = DateTime(now.year, now.month, now.day);
+                      _endDate = DateTime(now.year, now.month, now.day);
                       _load();
                     },
                   ),

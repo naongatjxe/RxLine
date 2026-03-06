@@ -44,14 +44,28 @@ class RxLineApp extends StatefulWidget {
   State<RxLineApp> createState() => _RxLineAppState();
 }
 
-class _RxLineAppState extends State<RxLineApp> {
+class _RxLineAppState extends State<RxLineApp> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // Initialize license check after first frame
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Provider.of<LicenseProvider>(context, listen: false).init();
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      Provider.of<LicenseProvider>(context, listen: false).recheck();
+    }
   }
 
   @override
