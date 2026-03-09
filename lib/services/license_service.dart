@@ -85,13 +85,25 @@ class LicenseService {
     }
   }
 
-  /// Get the device's unique machine ID (Android ID)
+  /// Get the device's unique machine ID
   Future<String> getMachineId() async {
     try {
       final deviceInfo = DeviceInfoPlugin();
       if (Platform.isAndroid) {
         final android = await deviceInfo.androidInfo;
-        return android.id; // unique Android device ID
+        return android.id;
+      } else if (Platform.isWindows) {
+        final windows = await deviceInfo.windowsInfo;
+        return windows.deviceId;
+      } else if (Platform.isMacOS) {
+        final macos = await deviceInfo.macOsInfo;
+        return macos.systemGUID ?? 'unknown';
+      } else if (Platform.isLinux) {
+        final linux = await deviceInfo.linuxInfo;
+        return linux.machineId ?? 'unknown';
+      } else if (Platform.isIOS) {
+        final ios = await deviceInfo.iosInfo;
+        return ios.identifierForVendor ?? 'unknown';
       }
       return 'unknown';
     } catch (_) {

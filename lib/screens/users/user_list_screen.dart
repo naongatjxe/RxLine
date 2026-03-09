@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:bcrypt/bcrypt.dart';
 import '../../database/db_helper.dart';
 import '../../models/user.dart';
 import '../../utils/app_theme.dart';
+
+String _hashPw(String password) => BCrypt.hashpw(password, BCrypt.gensalt());
 
 class UserListScreen extends StatefulWidget {
   const UserListScreen({super.key});
@@ -306,7 +309,7 @@ class _UserListScreenState extends State<UserListScreen> {
                 String hashedPassword;
                 if (passwordCtrl.text.isNotEmpty) {
                   hashedPassword =
-                      BCrypt.hashpw(passwordCtrl.text, BCrypt.gensalt());
+                      await compute(_hashPw, passwordCtrl.text);
                 } else {
                   hashedPassword = user!.password;
                 }

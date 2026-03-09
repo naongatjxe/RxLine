@@ -1,6 +1,11 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:device_info_plus/device_info_plus.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'providers/auth_provider.dart';
 import 'providers/cart_provider.dart';
 import 'providers/license_provider.dart';
@@ -12,8 +17,34 @@ import 'screens/license/license_screen.dart';
 import 'screens/main_shell.dart';
 import 'utils/app_theme.dart';
 
-void main() {
+Future<void> _requestStoragePermission() async {
+  if (!Platform.isAndroid) return;
+
+  final androidInfo = await DeviceInfoPlugin().androidInfo;
+  final sdkInt = androidInfo.version.sdkInt;
+
+  // Only request storage permission on Android 10 (API 29) and below
+  if (sdkInt <= 29) {
+    final status = await Permission.storage.status;
+    if (!status.isGranted) {
+      await Permission.storage.request();
+    }
+  }
+}
+
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize FFI database factory for desktop platforms (Windows, macOS, Linux)
+  if (!kIsWeb &&
+      (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  }
+
+  // Request storage permission on Android 10 (API 29) and below
+  await _requestStoragePermission();
+
   // Allow all orientations for phone and tablet support
   SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,

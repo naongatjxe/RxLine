@@ -1,6 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'package:bcrypt/bcrypt.dart';
+import 'package:flutter/foundation.dart' hide Category;
 import '../models/product.dart';
 import '../models/user.dart';
 import '../models/customer.dart';
@@ -10,6 +11,15 @@ import '../models/settings.dart';
 import '../models/restock.dart';
 import '../models/product_return.dart';
 import 'seed_data.dart';
+
+// Top-level functions for compute() isolate
+String _hashPassword(String password) {
+  return BCrypt.hashpw(password, BCrypt.gensalt());
+}
+
+bool _checkPassword(List<String> args) {
+  return BCrypt.checkpw(args[0], args[1]);
+}
 
 class DatabaseHelper {
   static final DatabaseHelper _instance = DatabaseHelper._internal();
@@ -155,7 +165,7 @@ class DatabaseHelper {
     ''');
 
     // Create default admin user
-    final hashedPassword = BCrypt.hashpw('admin', BCrypt.gensalt());
+    final hashedPassword = await compute(_hashPassword, 'admin');
     await db.insert('users', {
       'fullname': 'Administrator',
       'username': 'admin',
@@ -362,7 +372,8 @@ class DatabaseHelper {
         where: 'username = ?', whereArgs: [username]);
     if (maps.isEmpty) return null;
     final user = AppUser.fromMap(maps.first);
-    if (BCrypt.checkpw(password, user.password)) {
+    final matched = await compute(_checkPassword, [password, user.password]);
+    if (matched) {
       await db.update(
         'users',
         {'status': 'Logged In_${DateTime.now().toIso8601String()}'},

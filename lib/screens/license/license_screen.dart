@@ -1,7 +1,7 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:provider/provider.dart';
-import 'dart:io';
 import '../../providers/license_provider.dart';
 import '../../utils/app_theme.dart';
 
@@ -39,6 +39,7 @@ class _LicenseScreenState extends State<LicenseScreen> {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.any,
         allowMultiple: false,
+        withData: true,
       );
 
       if (result == null || result.files.isEmpty) {
@@ -46,8 +47,8 @@ class _LicenseScreenState extends State<LicenseScreen> {
         return;
       }
 
-      final filePath = result.files.single.path;
-      if (filePath == null) {
+      final fileBytes = result.files.single.bytes;
+      if (fileBytes == null) {
         setState(() {
           _isLoading = false;
           _statusMessage = 'Could not access the selected file.';
@@ -56,8 +57,7 @@ class _LicenseScreenState extends State<LicenseScreen> {
         return;
       }
 
-      final file = File(filePath);
-      final content = await file.readAsString();
+      final content = utf8.decode(fileBytes);
 
       if (!mounted) return;
       final licenseProvider = Provider.of<LicenseProvider>(context, listen: false);

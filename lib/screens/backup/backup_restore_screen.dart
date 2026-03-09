@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io';
+import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -24,6 +24,9 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
   bool _backupTransactions = true;
   bool _backupRestocks = true;
   bool _backupReturns = true;
+  bool _backupUsers = true;
+  bool _backupSettings = true;
+  bool _backupCustomers = true;
 
   // Restore selection — populated after picking a file
   Map<String, dynamic>? _restoreData;
@@ -33,6 +36,9 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
   bool _restoreTransactions = true;
   bool _restoreRestocks = true;
   bool _restoreReturns = true;
+  bool _restoreUsers = true;
+  bool _restoreSettings = true;
+  bool _restoreCustomers = true;
 
   @override
   Widget build(BuildContext context) {
@@ -66,6 +72,12 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                       Icons.move_to_inbox, (v) => setState(() => _backupRestocks = v!)),
                   _backupCheckTile('Returns', _backupReturns,
                       Icons.assignment_return, (v) => setState(() => _backupReturns = v!)),
+                  _backupCheckTile('Users', _backupUsers,
+                      Icons.people, (v) => setState(() => _backupUsers = v!)),
+                  _backupCheckTile('Settings', _backupSettings,
+                      Icons.settings, (v) => setState(() => _backupSettings = v!)),
+                  _backupCheckTile('Customers', _backupCustomers,
+                      Icons.person, (v) => setState(() => _backupCustomers = v!)),
                 ],
               ),
             ),
@@ -143,6 +155,24 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                           _restoreReturns,
                           Icons.assignment_return,
                           (v) => setState(() => _restoreReturns = v!)),
+                    if (_restoreData!.containsKey('users'))
+                      _backupCheckTile(
+                          'Users (${(_restoreData!['users'] as List).length} items)',
+                          _restoreUsers,
+                          Icons.people,
+                          (v) => setState(() => _restoreUsers = v!)),
+                    if (_restoreData!.containsKey('settings'))
+                      _backupCheckTile(
+                          'Settings (${(_restoreData!['settings'] as List).length} items)',
+                          _restoreSettings,
+                          Icons.settings,
+                          (v) => setState(() => _restoreSettings = v!)),
+                    if (_restoreData!.containsKey('customers'))
+                      _backupCheckTile(
+                          'Customers (${(_restoreData!['customers'] as List).length} items)',
+                          _restoreCustomers,
+                          Icons.person,
+                          (v) => setState(() => _restoreCustomers = v!)),
                   ],
                 ),
               ),
@@ -217,7 +247,10 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
       _backupCategories ||
       _backupTransactions ||
       _backupRestocks ||
-      _backupReturns;
+      _backupReturns ||
+      _backupUsers ||
+      _backupSettings ||
+      _backupCustomers;
 
   bool get _hasAnyRestoreSelected {
     if (_restoreData == null) return false;
@@ -226,6 +259,9 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
     if (_restoreData!.containsKey('transactions') && _restoreTransactions) return true;
     if (_restoreData!.containsKey('restocks') && _restoreRestocks) return true;
     if (_restoreData!.containsKey('returns') && _restoreReturns) return true;
+    if (_restoreData!.containsKey('users') && _restoreUsers) return true;
+    if (_restoreData!.containsKey('settings') && _restoreSettings) return true;
+    if (_restoreData!.containsKey('customers') && _restoreCustomers) return true;
     return false;
   }
 
@@ -265,6 +301,9 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
           _backupTransactions = selectAll;
           _backupRestocks = selectAll;
           _backupReturns = selectAll;
+          _backupUsers = selectAll;
+          _backupSettings = selectAll;
+          _backupCustomers = selectAll;
         });
       },
       child: Text(selectAll ? 'Select All' : 'Deselect All',
@@ -332,25 +371,37 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
         final rows = await db.query('returns');
         backup['returns'] = rows;
       }
+      if (_backupUsers) {
+        final rows = await db.query('users');
+        backup['users'] = rows;
+      }
+      if (_backupSettings) {
+        final rows = await db.query('settings');
+        backup['settings'] = rows;
+      }
+      if (_backupCustomers) {
+        final rows = await db.query('customers');
+        backup['customers'] = rows;
+      }
 
-      // Let user pick folder
-      final selectedDir = await FilePicker.platform.getDirectoryPath(
-        dialogTitle: 'Select folder to save backup',
+      final jsonString = const JsonEncoder.withIndent('  ').convert(backup);
+      final bytes = Uint8List.fromList(utf8.encode(jsonString));
+      final timestamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
+      final fileName = 'rxline_backup_$timestamp.json';
+
+      final savedPath = await FilePicker.platform.saveFile(
+        dialogTitle: 'Save backup file',
+        fileName: fileName,
+        bytes: bytes,
       );
-      if (selectedDir == null) {
+
+      if (savedPath == null) {
         setState(() => _processing = false);
         return;
       }
 
-      final timestamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
-      final fileName = 'rxline_backup_$timestamp.json';
-      final file = File('$selectedDir/$fileName');
-      await file.writeAsString(
-        const JsonEncoder.withIndent('  ').convert(backup),
-      );
-
       setState(() {
-        _statusMessage = 'Backup saved to $selectedDir/$fileName';
+        _statusMessage = 'Backup saved successfully';
       });
     } catch (e) {
       setState(() {
@@ -367,15 +418,15 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.any,
+        withData: true,
         dialogTitle: 'Select RxLine Backup File',
       );
       if (result == null || result.files.isEmpty) return;
 
-      final filePath = result.files.single.path;
-      if (filePath == null) return;
+      final fileBytes = result.files.single.bytes;
+      if (fileBytes == null) return;
 
-      final file = File(filePath);
-      final content = await file.readAsString();
+      final content = utf8.decode(fileBytes);
       final data = jsonDecode(content) as Map<String, dynamic>;
 
       setState(() {
@@ -387,6 +438,9 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
         _restoreTransactions = data.containsKey('transactions');
         _restoreRestocks = data.containsKey('restocks');
         _restoreReturns = data.containsKey('returns');
+        _restoreUsers = data.containsKey('users');
+        _restoreSettings = data.containsKey('settings');
+        _restoreCustomers = data.containsKey('customers');
         _statusMessage = '';
       });
     } catch (e) {
@@ -405,6 +459,9 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
     if (_restoreTransactions) sections.add('Transactions');
     if (_restoreRestocks) sections.add('Restocks');
     if (_restoreReturns) sections.add('Returns');
+    if (_restoreUsers) sections.add('Users');
+    if (_restoreSettings) sections.add('Settings');
+    if (_restoreCustomers) sections.add('Customers');
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -503,6 +560,33 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
             await txn.insert('returns', Map<String, dynamic>.from(row));
           }
           restoredCount += returns.length;
+        }
+
+        if (_restoreUsers && data.containsKey('users')) {
+          await txn.delete('users');
+          final users = data['users'] as List;
+          for (final row in users) {
+            await txn.insert('users', Map<String, dynamic>.from(row));
+          }
+          restoredCount += users.length;
+        }
+
+        if (_restoreSettings && data.containsKey('settings')) {
+          await txn.delete('settings');
+          final settings = data['settings'] as List;
+          for (final row in settings) {
+            await txn.insert('settings', Map<String, dynamic>.from(row));
+          }
+          restoredCount += settings.length;
+        }
+
+        if (_restoreCustomers && data.containsKey('customers')) {
+          await txn.delete('customers');
+          final customers = data['customers'] as List;
+          for (final row in customers) {
+            await txn.insert('customers', Map<String, dynamic>.from(row));
+          }
+          restoredCount += customers.length;
         }
       });
 
