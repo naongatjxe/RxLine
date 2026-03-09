@@ -103,7 +103,7 @@ class _LoginScreenState extends State<LoginScreen> {
             _buildLicenseInfo(ctx),
             const SizedBox(height: 12),
             Center(
-              child: Text('Version 1.0.0',
+              child: Text('Version 1.0.0-alpha.1',
                   style: TextStyle(fontSize: 12, color: AppTheme.secondaryText(ctx))),
             ),
           ],

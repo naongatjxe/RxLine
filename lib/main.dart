@@ -23,8 +23,14 @@ Future<void> _requestStoragePermission() async {
   final androidInfo = await DeviceInfoPlugin().androidInfo;
   final sdkInt = androidInfo.version.sdkInt;
 
-  // Only request storage permission on Android 10 (API 29) and below
-  if (sdkInt <= 29) {
+  if (sdkInt >= 30) {
+    // Android 11+ uses MANAGE_EXTERNAL_STORAGE
+    final status = await Permission.manageExternalStorage.status;
+    if (!status.isGranted) {
+      await Permission.manageExternalStorage.request();
+    }
+  } else {
+    // Android 10 and below uses READ/WRITE_EXTERNAL_STORAGE
     final status = await Permission.storage.status;
     if (!status.isGranted) {
       await Permission.storage.request();

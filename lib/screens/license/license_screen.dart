@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:provider/provider.dart';
@@ -47,17 +48,22 @@ class _LicenseScreenState extends State<LicenseScreen> {
         return;
       }
 
+      String content;
       final fileBytes = result.files.single.bytes;
-      if (fileBytes == null) {
-        setState(() {
-          _isLoading = false;
-          _statusMessage = 'Could not access the selected file.';
-          _isError = true;
-        });
-        return;
+      if (fileBytes != null) {
+        content = utf8.decode(fileBytes);
+      } else {
+        final filePath = result.files.single.path;
+        if (filePath == null) {
+          setState(() {
+            _isLoading = false;
+            _statusMessage = 'Could not access the selected file.';
+            _isError = true;
+          });
+          return;
+        }
+        content = await File(filePath).readAsString();
       }
-
-      final content = utf8.decode(fileBytes);
 
       if (!mounted) return;
       final licenseProvider = Provider.of<LicenseProvider>(context, listen: false);

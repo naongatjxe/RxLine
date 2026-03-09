@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -347,7 +348,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
       // Meta info
       backup['meta'] = {
         'app': 'RxLine',
-        'version': '1.0.0',
+        'version': '1.0.0-alpha.1',
         'date': DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now()),
       };
 
@@ -400,6 +401,12 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
         return;
       }
 
+      // On platforms where bytes param isn't supported, write file manually
+      final file = File(savedPath);
+      if (!await file.exists() || await file.length() == 0) {
+        await file.writeAsBytes(bytes);
+      }
+
       setState(() {
         _statusMessage = 'Backup saved successfully';
       });
@@ -423,10 +430,15 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
       );
       if (result == null || result.files.isEmpty) return;
 
+      String content;
       final fileBytes = result.files.single.bytes;
-      if (fileBytes == null) return;
-
-      final content = utf8.decode(fileBytes);
+      if (fileBytes != null) {
+        content = utf8.decode(fileBytes);
+      } else {
+        final filePath = result.files.single.path;
+        if (filePath == null) return;
+        content = await File(filePath).readAsString();
+      }
       final data = jsonDecode(content) as Map<String, dynamic>;
 
       setState(() {
